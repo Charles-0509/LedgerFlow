@@ -17,7 +17,11 @@ export default defineConfig({
       }
     }
   },
+  preview: {
+    allowedHosts: true
+  },
   server: {
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',

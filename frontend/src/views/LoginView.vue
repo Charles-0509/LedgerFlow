@@ -7,10 +7,18 @@
         <el-tab-pane label="登录" name="login">
           <el-form :model="loginForm" label-position="top" @keyup.enter="submitLogin">
             <el-form-item label="用户名">
-              <el-input v-model="loginForm.username" placeholder="demo" />
+              <el-input
+                v-model="loginForm.username"
+                placeholder="请输入用户名"
+              />
             </el-form-item>
             <el-form-item label="密码">
-              <el-input v-model="loginForm.password" placeholder="123456" type="password" show-password />
+              <el-input
+                v-model="loginForm.password"
+                placeholder="请输入密码"
+                type="password"
+                show-password
+              />
             </el-form-item>
             <el-button type="primary" style="width: 100%" :loading="loading" @click="submitLogin">登录</el-button>
           </el-form>
@@ -24,7 +32,11 @@
               <el-input v-model="registerForm.nickname" />
             </el-form-item>
             <el-form-item label="密码">
-              <el-input v-model="registerForm.password" type="password" show-password />
+              <el-input
+                v-model="registerForm.password"
+                type="password"
+                show-password
+              />
             </el-form-item>
             <el-button type="primary" style="width: 100%" :loading="loading" @click="submitRegister">注册并登录</el-button>
           </el-form>
@@ -43,7 +55,7 @@ import { authApi } from '../api'
 const router = useRouter()
 const mode = ref('login')
 const loading = ref(false)
-const loginForm = reactive({ username: 'demo', password: '123456' })
+const loginForm = reactive({ username: '', password: '' })
 const registerForm = reactive({ username: '', nickname: '', password: '' })
 
 async function saveSession(response) {

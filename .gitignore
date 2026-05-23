@@ -25,3 +25,7 @@ frontend/dist/
 # OS
 Thumbs.db
 .DS_Store
+
+#release
+release/
+*.zip
