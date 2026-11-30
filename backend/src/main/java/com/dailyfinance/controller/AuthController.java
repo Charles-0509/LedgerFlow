@@ -4,7 +4,9 @@ import com.dailyfinance.common.ApiResponse;
 import com.dailyfinance.dto.AuthResponse;
 import com.dailyfinance.dto.LoginRequest;
 import com.dailyfinance.dto.RegisterRequest;
+import com.dailyfinance.security.AuthRateLimiter;
 import com.dailyfinance.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,18 +18,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AuthService authService;
+    private final AuthRateLimiter rateLimiter;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthRateLimiter rateLimiter) {
         this.authService = authService;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/register")
-    public ApiResponse<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ApiResponse.ok(authService.register(request));
+    public ApiResponse<Void> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
+        rateLimiter.checkRegistration(httpRequest);
+        authService.register(request);
+        return ApiResponse.ok();
     }
 
     @PostMapping("/login")
-    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        rateLimiter.checkLogin(httpRequest, request.username);
         return ApiResponse.ok(authService.login(request));
     }
 

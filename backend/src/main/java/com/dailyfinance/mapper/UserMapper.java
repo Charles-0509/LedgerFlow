@@ -1,5 +1,6 @@
 package com.dailyfinance.mapper;
 
+import com.dailyfinance.dto.UserInfo;
 import com.dailyfinance.model.User;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
@@ -13,8 +14,8 @@ public interface UserMapper {
     @Select("SELECT * FROM `user` WHERE username = #{username} LIMIT 1")
     User findByUsername(@Param("username") String username);
 
-    @Select("SELECT * FROM `user` WHERE id = #{id} LIMIT 1")
-    User findById(@Param("id") Long id);
+    @Select("SELECT id, username, nickname FROM `user` WHERE id = #{id}")
+    UserInfo findPublicInfo(@Param("id") Long id);
 
     @Insert("""
             INSERT INTO `user` (username, password_hash, nickname, status)

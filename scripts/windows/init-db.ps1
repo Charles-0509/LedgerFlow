@@ -76,7 +76,7 @@ Write-Host "Initializing database: $DbName"
 try {
   $env:MYSQL_PWD = Read-PlainPassword
   Invoke-MySqlFile -MySqlExe $MySqlExe -Database "" -SqlFile "$Root\database\schema.sql"
-  Invoke-MySqlFile -MySqlExe $MySqlExe -Database $DbName -SqlFile "$Root\database\init-data.sql"
+  Invoke-MySqlFile -MySqlExe $MySqlExe -Database $DbName -SqlFile "$Root\database\security-upgrade.sql"
 } finally {
   Remove-Item Env:\MYSQL_PWD -ErrorAction SilentlyContinue
 }

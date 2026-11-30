@@ -19,7 +19,7 @@ Run this only once on first deployment. Do not run it during normal updates.
 ```bash
 cd /opt/LedgerFlow
 mysql --default-character-set=utf8mb4 -u root -p < database/schema.sql
-mysql --default-character-set=utf8mb4 -u root -p daily_finance < database/init-data.sql
+mysql --default-character-set=utf8mb4 -u root -p daily_finance < database/security-upgrade.sql
 ```
 
 ## Production environment file
@@ -38,8 +38,12 @@ DB_PORT=3306
 DB_NAME=daily_finance
 DB_USERNAME=daily_finance
 DB_PASSWORD=change_me
+DB_SSL_MODE=REQUIRED
 SERVER_PORT=8080
 SERVER_ADDRESS=127.0.0.1
+SERVER_FORWARD_HEADERS_STRATEGY=framework
+TRUST_LOCAL_PROXY=true
+CORS_ALLOWED_ORIGINS=
 SPRING_PROFILES_ACTIVE=prod
 FRONTEND_PORT=4173
 FRONTEND_MODE=static
@@ -47,6 +51,10 @@ FORCE_BUILD=0
 ```
 
 `FRONTEND_MODE=static` is recommended on low-memory servers. nginx serves `frontend/dist` directly, so the server does not need a long-running Vite preview process. Use `FRONTEND_MODE=preview` only when you want to keep the old preview-server behavior.
+
+Grant the runtime MySQL account `SELECT, INSERT, UPDATE, DELETE` on the application schema. A database operator should apply DDL. Keep the environment file readable only by the service account and administrators. `REQUIRED` encrypts a loopback MySQL connection. For a remote database, use `VERIFY_IDENTITY` with the server DNS name and a trusted certificate. Leave the CORS list empty for same-origin hosting. For a separate frontend, set a comma-separated list of exact HTTP(S) origins.
+
+Enable `SERVER_FORWARD_HEADERS_STRATEGY=framework` and `TRUST_LOCAL_PROXY=true` only on a loopback backend behind a trusted proxy configured to overwrite the forwarding headers below.
 
 ## Manual start
 
@@ -59,6 +67,7 @@ chmod +x scripts/linux/start.sh
 ## nginx config for finance.zfye.site
 
 ```bash
+sudo install -m 0644 /opt/LedgerFlow/scripts/linux/nginx-security-headers.conf /etc/nginx/snippets/ledgerflow-security-headers.conf
 sudo tee /etc/nginx/sites-available/finance.zfye.site >/dev/null <<'EOF'
 server {
     listen 80;
@@ -77,13 +86,24 @@ server {
 
     ssl_session_timeout 1d;
     ssl_protocols TLSv1.2 TLSv1.3;
+    include /etc/nginx/snippets/ledgerflow-security-headers.conf;
+    add_header Strict-Transport-Security "max-age=31536000" always;
 
     location /api/ {
         proxy_pass http://127.0.0.1:8080/api/;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header X-Forwarded-Prefix "";
+        proxy_set_header X-Forwarded-Ssl "";
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_hide_header Content-Security-Policy;
     }
 
     location / {
@@ -143,7 +163,7 @@ git pull
 sudo systemctl restart ledgerflow
 ```
 
-Normal updates do not initialize the database and do not overwrite nginx or systemd config.
+For the security upgrade, back up the application schema, current artifacts, environment file and nginx site first. Run `database/security-upgrade.sql` on the application schema before restarting the new backend. It creates the session table and disables only the legacy demo account with the original seed hash. Existing in-memory tokens expire at cutover and users sign in again. Install the nginx header snippet and validate with `nginx -t` before reload. If deployment fails, restore the previous binaries and site configuration from the backup. The additional session table can stay in place for older binaries.
 
 For a forced rebuild, run:
 

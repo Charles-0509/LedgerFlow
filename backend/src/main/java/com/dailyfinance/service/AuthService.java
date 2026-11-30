@@ -14,6 +14,7 @@ import com.dailyfinance.model.Category;
 import com.dailyfinance.model.User;
 import com.dailyfinance.security.PasswordService;
 import com.dailyfinance.security.TokenService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,18 +45,23 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public void register(RegisterRequest request) {
         String username = request.username.trim();
-        if (userMapper.findByUsername(username) != null) {
-            throw new BusinessException("用户名已存在");
+        if (username.codePointCount(0, username.length()) < 3) {
+            throw new BusinessException("用户名至少需要 3 个字符");
         }
 
         User user = new User();
         user.username = username;
-        user.passwordHash = passwordService.encode(request.password);
+        user.passwordHash = passwordService.encodeNewPassword(request.password, username);
         user.nickname = blankToDefault(request.nickname, username);
         user.status = 1;
-        userMapper.insert(user);
+        try {
+            userMapper.insert(user);
+        } catch (DuplicateKeyException alreadyRegistered) {
+            // The unique username index resolves simultaneous registrations without changing an existing account.
+            return;
+        }
 
         Account account = new Account();
         account.userId = user.id;
@@ -67,17 +73,13 @@ public class AuthService {
 
         profileMapper.insert(user.id, new BigDecimal("3000.00"), "CNY", account.id);
         createDefaultCategories(user.id);
-
-        String token = tokenService.createToken(user.id);
-        return new AuthResponse(token, new UserInfo(user.id, user.username, user.nickname));
     }
 
     public AuthResponse login(LoginRequest request) {
         User user = userMapper.findByUsername(request.username.trim());
-        if (user == null || user.status == null || user.status != 1) {
-            throw new BusinessException("用户名或密码错误");
-        }
-        if (!passwordService.matches(request.password, user.passwordHash)) {
+        boolean active = user != null && Integer.valueOf(1).equals(user.status);
+        boolean matches = passwordService.matches(request.password, active ? user.passwordHash : null);
+        if (!active || !matches) {
             throw new BusinessException("用户名或密码错误");
         }
         String token = tokenService.createToken(user.id);

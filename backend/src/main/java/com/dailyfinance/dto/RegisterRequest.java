@@ -9,8 +9,8 @@ public class RegisterRequest {
     public String username;
 
     @NotBlank(message = "密码不能为空")
-    @Size(min = 6, max = 30, message = "密码长度应为 6-30 位")
     public String password;
 
+    @Size(max = 50, message = "昵称最多 50 个字符")
     public String nickname;
 }

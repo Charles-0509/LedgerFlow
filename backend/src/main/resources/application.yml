@@ -1,15 +1,21 @@
 server:
   port: ${SERVER_PORT:8080}
-  address: ${SERVER_ADDRESS:0.0.0.0}
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
 
 spring:
   application:
     name: daily-finance
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:daily_finance}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:root}
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:daily_finance}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&sslMode=${DB_SSL_MODE:REQUIRED}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
@@ -17,6 +23,11 @@ spring:
 mybatis:
   configuration:
     map-underscore-to-camel-case: true
+
+app:
+  security:
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    trust-local-proxy: ${TRUST_LOCAL_PROXY:false}
 
 logging:
   level:

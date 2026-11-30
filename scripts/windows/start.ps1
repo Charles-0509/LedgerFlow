@@ -6,7 +6,7 @@ $Frontend = Join-Path $Root "frontend"
 $DbHost = if ($env:DB_HOST) { $env:DB_HOST } else { "localhost" }
 $DbPort = if ($env:DB_PORT) { $env:DB_PORT } else { "3306" }
 $DbName = if ($env:DB_NAME) { $env:DB_NAME } else { "daily_finance" }
-$DbUser = if ($env:DB_USERNAME) { $env:DB_USERNAME } else { "root" }
+$DbUser = if ($env:DB_USERNAME) { $env:DB_USERNAME } else { "daily_finance" }
 $DbPassword = if ($env:DB_PASSWORD) { $env:DB_PASSWORD } else { $null }
 
 function Stop-ExistingDevProcesses {
@@ -121,59 +121,14 @@ function Invoke-MySqlText {
   return ($output | Out-String).Trim()
 }
 
-function Invoke-MySqlFile {
-  param(
-    [string] $MySqlExe,
-    [string] $Database,
-    [string] $SqlFile
-  )
-
-  $databaseArg = if ($Database) { " $Database" } else { "" }
-  $command = "`"$MySqlExe`" --default-character-set=utf8mb4 -h $DbHost -P $DbPort -u $DbUser$databaseArg < `"$SqlFile`""
-  cmd.exe /c $command
-  if ($LASTEXITCODE -ne 0) {
-    throw "mysql command failed for $SqlFile"
-  }
-}
-
-function Initialize-DatabaseIfNeeded {
-  param(
-    [string] $MySqlExe
-  )
-
-  $mySqlExe = $MySqlExe
-  Write-Host "Using MySQL client: $mySqlExe"
-  Write-Host "Checking database: $DbName"
+function Assert-DatabaseReady {
+  param([string] $MySqlExe)
 
   $escapedDbName = $DbName.Replace("'", "''")
-  $exists = Invoke-MySqlText -MySqlExe $mySqlExe -SqlText "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = '$escapedDbName';"
-
-  if ($exists -ne $DbName) {
-    Write-Host "Database not found. Creating schema: $DbName"
-    Invoke-MySqlFile -MySqlExe $mySqlExe -Database "" -SqlFile "$Root\database\schema.sql"
-    Invoke-MySqlFile -MySqlExe $mySqlExe -Database $DbName -SqlFile "$Root\database\init-data.sql"
-    Write-Host "Database initialization completed."
-    return
+  $tableCount = Invoke-MySqlText -MySqlExe $MySqlExe -SqlText "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = '$escapedDbName' AND TABLE_NAME = 'auth_session';"
+  if ($tableCount -ne "1") {
+    throw "Database $DbName is not ready. Run scripts/windows/init-db.cmd with a database operator account before starting."
   }
-
-  $tableCount = Invoke-MySqlText -MySqlExe $mySqlExe -Database $DbName -SqlText "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = '$escapedDbName' AND TABLE_NAME = 'user';"
-  if ($tableCount -eq "0") {
-    Write-Host "Database exists but tables are missing. Creating schema and seed data."
-    Invoke-MySqlFile -MySqlExe $mySqlExe -Database "" -SqlFile "$Root\database\schema.sql"
-    Invoke-MySqlFile -MySqlExe $mySqlExe -Database $DbName -SqlFile "$Root\database\init-data.sql"
-    Write-Host "Database initialization completed."
-    return
-  }
-
-  $seedReady = Invoke-MySqlText -MySqlExe $mySqlExe -Database $DbName -SqlText "SELECT CASE WHEN (SELECT COUNT(*) FROM ``user`` WHERE username = 'demo') > 0 AND (SELECT COUNT(*) FROM category WHERE user_id = 1) >= 11 AND (SELECT COUNT(*) FROM transaction_record WHERE user_id = 1) >= 5 THEN 1 ELSE 0 END;"
-  if ($seedReady -ne "1") {
-    Write-Host "Database exists but seed data is incomplete. Importing seed data."
-    Invoke-MySqlFile -MySqlExe $mySqlExe -Database $DbName -SqlFile "$Root\database\init-data.sql"
-    Write-Host "Seed data import completed."
-    return
-  }
-
-  Write-Host "Database already initialized. Skipping initialization."
 }
 
 $mySqlExe = Resolve-MySqlClient
@@ -187,7 +142,7 @@ try {
   if ($clearDbPassword) {
     $env:DB_PASSWORD = $plainPassword
   }
-  Initialize-DatabaseIfNeeded -MySqlExe $mySqlExe
+  Assert-DatabaseReady -MySqlExe $mySqlExe
 } finally {
   Remove-Item Env:\MYSQL_PWD -ErrorAction SilentlyContinue
 }

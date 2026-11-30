@@ -17,7 +17,7 @@ frontend/                Vue 3 前端
 database/                数据库 SQL
 scripts/windows/         Windows 测试脚本
 scripts/linux/           Ubuntu 24 启动脚本
-docs/                    nginx 与 systemd 手动配置说明
+nginx-systemd.md         nginx 与 systemd 手动配置说明
 ```
 
 ## 本地开发
@@ -27,10 +27,10 @@ docs/                    nginx 与 systemd 手动配置说明
 
 ```bash
 mysql -u root -p < database/schema.sql
-mysql -u root -p daily_finance < database/init-data.sql
+mysql -u root -p daily_finance < database/security-upgrade.sql
 ```
 
-3. Windows 一键启动：
+3. 使用专用 MySQL 应用账号启动 Windows 开发环境。先设置 `DB_USERNAME`（默认为 `daily_finance`）、`DB_PASSWORD` 等环境变量：
 
 ```bat
 scripts\windows\start.cmd
@@ -47,10 +47,7 @@ scripts\windows\start.cmd
 - 前端：http://localhost:5173
 - 后端：http://localhost:8080
 
-默认演示账号：
-
-- 用户名：`demo`
-- 密码：`123456`
+首次访问时在注册页创建账号，再到登录页登录。注册密码至少 12 个字符，UTF-8 编码最多 72 字节。自定义 Vite 访问域名可通过逗号分隔的 `VITE_ALLOWED_HOSTS` 配置。
 
 ## Ubuntu 24 运行
 
@@ -62,4 +59,4 @@ git pull
 ./scripts/linux/start.sh
 ```
 
-nginx 和 systemd 手动命令见 [nginx-systemd.md](nginx-systemd.md)。
+已有站点升级时先备份数据库和站点配置，执行数据库升级脚本，再部署前后端。nginx、数据库权限和回滚步骤见 [nginx-systemd.md](nginx-systemd.md)。

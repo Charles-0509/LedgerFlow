@@ -34,11 +34,13 @@
             <el-form-item label="密码">
               <el-input
                 v-model="registerForm.password"
+                placeholder="至少 12 个字符，UTF-8 编码不超过 72 字节"
+                autocomplete="new-password"
                 type="password"
                 show-password
               />
             </el-form-item>
-            <el-button type="primary" style="width: 100%" :loading="loading" @click="submitRegister">注册并登录</el-button>
+            <el-button type="primary" style="width: 100%" :loading="loading" @click="submitRegister">提交注册</el-button>
           </el-form>
         </el-tab-pane>
       </el-tabs>
@@ -77,8 +79,12 @@ async function submitLogin() {
 async function submitRegister() {
   loading.value = true
   try {
-    await saveSession(await authApi.register(registerForm))
-    ElMessage.success('注册成功')
+    await authApi.register(registerForm)
+    loginForm.username = registerForm.username.trim()
+    loginForm.password = ''
+    registerForm.password = ''
+    mode.value = 'login'
+    ElMessage.info('注册请求已处理，请登录')
   } finally {
     loading.value = false
   }

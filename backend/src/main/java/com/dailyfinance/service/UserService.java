@@ -2,11 +2,11 @@ package com.dailyfinance.service;
 
 import com.dailyfinance.common.BusinessException;
 import com.dailyfinance.dto.ProfileRequest;
+import com.dailyfinance.dto.UserInfo;
 import com.dailyfinance.mapper.AccountMapper;
 import com.dailyfinance.mapper.UserMapper;
 import com.dailyfinance.mapper.UserProfileMapper;
 import com.dailyfinance.model.Account;
-import com.dailyfinance.model.User;
 import com.dailyfinance.model.UserProfile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +28,7 @@ public class UserService {
     }
 
     public Map<String, Object> getProfile(Long userId) {
-        User user = userMapper.findById(userId);
+        UserInfo user = userMapper.findPublicInfo(userId);
         UserProfile profile = ensureProfile(userId);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("user", user);
